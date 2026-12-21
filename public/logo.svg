@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="DINAMICO">
+  <rect width="48" height="48" rx="13" fill="#0B1220"/>
+  <rect width="48" height="48" rx="13" fill="none" stroke="#FFFFFF" stroke-opacity="0.08"/>
+  <path d="M14 9.5h9c8.6 0 14.5 5.9 14.5 14.5S31.6 38.5 23 38.5h-9v-29Z" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round"/>
+  <path d="m22 17.5 6.5 6.5-6.5 6.5" fill="none" stroke="#00C896" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
