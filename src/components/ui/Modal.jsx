@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef } from 'react'
+import { useContext, useEffect, useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
+import { ToastContext } from './ToastProvider'
 
 const SIZES = {
   sm: 'sm:max-w-md',
@@ -23,6 +24,11 @@ export default function Modal({
   const descriptionId = useId()
   const panelRef = useRef(null)
   const onCloseRef = useRef(onClose)
+  const previouslyFocusedRef = useRef(null)
+  const clearToastsRef = useRef(null)
+  const toastContext = useContext(ToastContext)
+
+  clearToastsRef.current = toastContext?.clear
 
   useEffect(() => {
     onCloseRef.current = onClose
@@ -31,11 +37,47 @@ export default function Modal({
   useEffect(() => {
     if (!open) return undefined
 
+    clearToastsRef.current?.()
+
     const previousOverflow = document.body.style.overflow
+    previouslyFocusedRef.current =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null
     document.body.style.overflow = 'hidden'
 
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape') onCloseRef.current?.()
+      if (event.key === 'Escape') {
+        onCloseRef.current?.()
+        return
+      }
+
+      if (event.key !== 'Tab') return
+
+      const panel = panelRef.current
+      if (!panel) return
+
+      const focusable = Array.from(
+        panel.querySelectorAll(
+          'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      ).filter((element) => element.getClientRects().length > 0)
+
+      if (!focusable.length) {
+        event.preventDefault()
+        panel.focus()
+        return
+      }
+
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      const active = document.activeElement
+
+      if (event.shiftKey && (active === first || active === panel || !panel.contains(active))) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && (active === last || !panel.contains(active))) {
+        event.preventDefault()
+        first.focus()
+      }
     }
 
     document.addEventListener('keydown', handleKeyDown)
@@ -48,6 +90,9 @@ export default function Modal({
       window.clearTimeout(focusTimer)
       document.body.style.overflow = previousOverflow
       document.removeEventListener('keydown', handleKeyDown)
+
+      const previous = previouslyFocusedRef.current
+      if (previous?.isConnected) previous.focus()
     }
   }, [open])
 
@@ -86,7 +131,7 @@ export default function Modal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl p-2 text-ink-soft transition hover:bg-surface-muted hover:text-ink"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-ink-soft transition hover:bg-surface-muted hover:text-ink"
             aria-label="Fechar janela"
           >
             <X size={19} />

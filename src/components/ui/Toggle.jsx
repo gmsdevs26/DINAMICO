@@ -14,7 +14,7 @@ export default function Toggle({ checked, onChange, label, description, disabled
       aria-describedby={description ? descriptionId : undefined}
       disabled={disabled}
       onClick={() => onChange?.(!checked)}
-      className="flex min-h-11 w-full items-center justify-between gap-4 rounded-xl text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-green/30 disabled:cursor-not-allowed disabled:opacity-50"
+      className="flex min-h-12 w-full items-center justify-between gap-4 rounded-xl text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-green/30 disabled:cursor-not-allowed disabled:opacity-50"
     >
       <span className="min-w-0 flex-1">
         <span id={labelId} className="block text-sm font-semibold text-ink">
@@ -43,9 +43,7 @@ export default function Toggle({ checked, onChange, label, description, disabled
         </span>
         <span
           aria-hidden="true"
-          className={`text-[10px] font-bold uppercase tracking-wide ${
-            checked ? 'text-ink' : 'text-ink-soft'
-          }`}
+          className={`text-xs font-semibold ${checked ? 'text-ink' : 'text-ink-soft'}`}
         >
           {checked ? 'Ativado' : 'Desativado'}
         </span>

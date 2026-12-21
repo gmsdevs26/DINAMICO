@@ -17,34 +17,36 @@
 }
 
 :root {
-  --canvas: #f4f6f9;
+  --canvas: #f2f5f9;
   --surface: #ffffff;
-  --surface-muted: #eef2f7;
+  --surface-muted: #eaf0f7;
   --ink: #0b1220;
-  --ink-soft: #5c6678;
-  --line: #e2e8f0;
+  --ink-soft: #536176;
+  --line: #d9e2ee;
   color-scheme: light;
 }
 
 .dark {
-  --canvas: #0b1220;
-  --surface: #111a2c;
-  --surface-muted: #17223a;
-  --ink: #f4f6f9;
-  --ink-soft: #9aa6bc;
-  --line: #24314b;
+  --canvas: #070f1c;
+  --surface: #0e1b2e;
+  --surface-muted: #15263d;
+  --ink: #f4f8fd;
+  --ink-soft: #a6b7ce;
+  --line: #263b58;
   color-scheme: dark;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
     @apply bg-canvas font-sans text-ink antialiased;
     min-height: 100dvh;
     text-rendering: optimizeLegibility;
+    overflow-x: hidden;
   }
 
   button,
@@ -71,7 +73,7 @@
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-line bg-surface shadow-sm;
+    @apply rounded-2xl border border-line bg-surface shadow-[0_12px_32px_-24px_rgba(11,18,32,0.45)];
   }
 
   .field-label {
@@ -95,8 +97,16 @@
     @apply border-brand-red/60 focus:border-brand-red focus:ring-brand-red/15;
   }
 
+  .safe-top {
+    padding-top: env(safe-area-inset-top);
+  }
+
   .safe-bottom {
     padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .pb-mobile-nav {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
   }
 
   .scrollbar-thin {
@@ -136,6 +146,31 @@
   }
 }
 
+@keyframes check-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-check-pop {
+  animation: check-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (min-width: 1024px) {
+  .pb-mobile-nav {
+    padding-bottom: 0;
+  }
+}
+
 .animate-fade-up {
   animation: fade-up 0.35s ease-out both;
 }
@@ -149,6 +184,9 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .animate-check-pop {
+    animation: none;
+  }
   *,
   *::before,
   *::after {

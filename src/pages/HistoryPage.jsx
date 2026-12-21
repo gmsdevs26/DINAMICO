@@ -26,8 +26,8 @@ import { formatDateBR, formatTimeBR } from '../utils/dates'
 function HistoryStat({ label, value }) {
   return (
     <div className="rounded-lg bg-surface-muted/60 px-2.5 py-2">
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-soft">{label}</p>
-      <p className="mt-0.5 text-base font-extrabold text-ink">{value}</p>
+      <p className="text-xs font-semibold text-ink-soft">{label}</p>
+      <p className="mt-0.5 text-base font-extrabold tabular-nums tracking-tight text-ink">{value}</p>
     </div>
   )
 }
@@ -85,7 +85,7 @@ export default function HistoryPage() {
       ) : (
         <>
           <p className="mb-3 text-xs font-medium text-ink-soft">
-            {loads.length} carga(s) finalizada(s)
+            {loads.length} {loads.length === 1 ? 'carga finalizada' : 'cargas finalizadas'}
           </p>
 
           <div className="space-y-3">

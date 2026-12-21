@@ -2,6 +2,61 @@
 
 Formato baseado em [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [2.0.0] — 2026-12-20
+
+### Adicionado
+
+- Início mobile-first focado em uma entrega por vez, com hero de progresso, estatísticas da carga ativa, próxima entrega, ocorrência, desfazer e estado de conclusão.
+- Navegação inferior mobile com 5 destinos (Início, Minha rota, Cargas, Histórico e Perfil), header mobile com tema/perfil, safe areas e alvos de toque de pelo menos 48 px.
+- Novas telas `LoadsPage` (`/cargas`) e `ProfilePage` (`/perfil`), com atalhos para rota, cargas, histórico, clientes e configurações.
+- Módulo puro de seleção da próxima entrega em `src/services/routing/selection`: janela atual, prioridade, prazo com tempo de descarga, distância Haversine, sequência e seleção manual.
+- Provedor de distância plugável (`distanceProvider.js`) com Haversine como estimativa em linha reta e contrato preparado para futuros adaptadores OSRM/VROOM.
+- Ordenação de próximos horários quando nenhuma janela está disponível agora.
+- Hooks `useCurrentTime`, `useDriverLocation` (Geolocalização opt-in com fallback e estados de permissão), `useNextDelivery` e `useDeliveryActions`.
+- `NextDeliveryPanel`, `DeliveryFocusCard` redesenhado e `OccurrenceDialog` compartilhado entre Início e Minha rota.
+- Bloqueio de finalização com pendências na interface de Minha rota e Nova carga, com aviso e botão desabilitado.
+- Testes do seletor de próxima entrega (janelas, prioridade, Haversine, provedor customizado, fallback de coordenadas, seleção manual, retentativa e vazio) e novos smoke tests de navegação, seleção manual e bloqueio de finalização.
+- Documento `docs/DINAMICO-ADMIN.md` com arquitetura futura de painel administrativo multiempresa (Supabase/PostgreSQL, Auth, RLS, Realtime, Storage, sincronização offline, auditoria e LGPD), explicitamente sem implementação.
+
+### Alterado
+
+- `RoutePage` passou a integrar seleção inteligente, escolha manual, ações compartilhadas, ocorrência, modo somente leitura e bloqueio de finalização.
+- `NewLoadPage` também impede finalizar carga ativa com pendências, com aviso e validação antes de abrir a confirmação.
+- `finalizeLoad` agora valida dentro de transação que todas as entregas estão `delivered` ou em devolução; caso contrário rejeita com mensagem clara.
+- `applyStatusAction` retorna `appliedAt` e `completedAt`, usados para atualizar a interface após ações.
+- Layout desktop mantém sidebar com todos os acessos; navegação mobile foi reduzida aos 5 destinos principais.
+- Tokens visuais, tipografia, cartões e botões revisados para a identidade azul-marinho, verde-esmeralda e branco, com suporte a tema claro/escuro e `prefers-reduced-motion`.
+- Revisão mobile-first de toque e tipografia: controles com alvo mínimo de 48 px, textos operacionais com pelo menos 12 px, metadados de veículo/placa em badges, ações de cabeçalho em coluna no mobile, pluralização de contagens e estados desabilitados legíveis no tema escuro.
+- Modal com foco preso ao diálogo, restauração do foco anterior, fechamento por Escape/backdrop e avisos toast limitados a dois itens, sem duplicatas e com posicionamento acima da navegação inferior.
+- Rótulos das ações alinhados entre telas e testes (`Confirmar entrega`, `Iniciar navegação`, `Devolução parcial`, `Desfazer última ação`).
+- Versão do aplicativo atualizada para `2.0.0` em `package.json`, `package-lock.json` e `src/constants/app.js`.
+- Documentação sincronizada: README, ARCHITECTURE, ROADMAP, CHANGELOG, docs/DECISIONS e docs/TESTING.
+
+### Corrigido
+
+- Importação de utilitários no seletor de próxima entrega (`timeToMinutes`, `formatWindow`, `isValidWindow`).
+- Removida importação não utilizada e inconsistências de layout na navegação.
+- Falhas de testes legados causadas por rótulos antigos e pela nova regra de finalização sem pendências.
+- Texto e critérios de acessibilidade dos novos painéis e cartões de foco.
+- Endereço da entrega no seletor manual da próxima entrega, que recebia o objeto completo em vez do texto formatado.
+- Ações em lote da parada passaram a atualizar apenas notas elegíveis, evitando sobrescrever entregas já concluídas.
+- Acúmulo de toasts em ações rápidas: limite de dois avisos, remoção de duplicatas e limpeza automática ao abrir um modal, impedindo que cobrissem diálogos de confirmação e conteúdo.
+
+### Preservado
+
+- Schema Dexie versão 1 e banco `dinamico`, sem migração necessária.
+- Backup JSON versão 1 com `app`, `version`, `exportedAt` e as cinco tabelas.
+- Dados de demonstração isolados por `isDemo`.
+- Funcionamento local-first, sem backend, autenticação, telemetria ou chamadas externas.
+
+### Limitações conhecidas
+
+- Distância Haversine é estimativa em linha reta; não há geocodificação, trânsito, ETA ou otimização de rota.
+- Localização depende de permissão do navegador; sem ela, a seleção manual continua disponível.
+- Sem backend, multiusuário, sincronização ou painel administrativo implementado.
+- Importação de notas e OCR permanecem como etapa futura.
+- Instalação real do PWA e modo offline do service worker ainda exigem verificação manual em dispositivo.
+
 ## [0.1.0] — 2026-12-20
 
 ### Adicionado

@@ -15,10 +15,10 @@ const VARIANTS = {
 }
 
 const SIZES = {
-  sm: 'min-h-9 px-3 text-xs',
-  md: 'min-h-11 px-4 text-sm',
-  lg: 'min-h-12 px-5 text-base',
-  icon: 'h-11 w-11 p-0'
+  sm: 'min-h-12 px-3 text-xs',
+  md: 'min-h-12 px-4 text-sm',
+  lg: 'min-h-14 px-5 text-base',
+  icon: 'h-12 w-12 p-0'
 }
 
 export default function Button({
@@ -43,7 +43,7 @@ export default function Button({
 
   return (
     <Component
-      className={`inline-flex items-center justify-center gap-2 rounded-xl font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-green/30 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 ${VARIANTS[variant] ?? VARIANTS.primary} ${SIZES[size] ?? SIZES.md} ${className}`}
+      className={`inline-flex select-none items-center justify-center gap-2 rounded-xl font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-green/30 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 disabled:shadow-none dark:disabled:border-white/10 dark:disabled:bg-white/10 dark:disabled:text-slate-400 ${VARIANTS[variant] ?? VARIANTS.primary} ${SIZES[size] ?? SIZES.md} ${className}`}
       {...(isNativeButton ? { type, disabled: disabled || loading } : {})}
       aria-disabled={!isNativeButton && (disabled || loading) ? true : undefined}
       {...props}

@@ -2,26 +2,36 @@
 
 **Logística inteligente. Entregas eficientes.**
 
-MVP de um aplicativo web progressivo (PWA) para motoristas e pequenas distribuidoras organizarem cargas, notas fiscais, clientes e paradas de entrega. Funciona no navegador, instalável em celular/desktop e opera **offline**, com os dados armazenados localmente no dispositivo.
+PWA local-first para motoristas e pequenas distribuidoras organizarem cargas, clientes, notas e entregas. Funciona no navegador, é instalável em celular/desktop e opera **offline**, com os dados armazenados no IndexedDB do dispositivo.
 
-> Versão atual: **0.1.0** — MVP local-first, sem backend, autenticação ou serviços pagos.
+> Versão atual: **2.0.0** — experiência mobile-first do motorista, seleção inteligente da próxima entrega e navegação inferior de 5 destinos. Continua sem backend, autenticação online ou serviços pagos.
+
+## Destaques da versão 2.0
+
+- **Início focado em uma entrega por vez**: carga ativa, progresso, estatísticas, próxima entrega, ocorrência, desfazer e conclusão na mesma tela.
+- **Seleção inteligente da próxima entrega**: prioriza notas `pending`; se só restarem `closed`, oferece uma nova tentativa. Considera disponibilidade da janela atual, prioridade, prazo com tempo de descarga, distância estimada em linha reta (Haversine) a partir da localização autorizada e sequência. Quando nada está aberto agora, ordena os próximos horários.
+- **Localização opcional e transparente**: o navegador só informa a posição após permissão do usuário. Sem permissão, localização indisponível ou coordenadas ausentes, o app continua funcionando e permite escolher qualquer entrega manualmente.
+- **Provedor de distância plugável**: Haversine é apenas uma estimativa em linha reta, não distância rodoviária nem ETA. O contrato permite futuros adaptadores OSRM/VROOM sem acoplar a UI.
+- **Navegação mobile com 5 destinos**: **Início**, **Minha rota**, **Cargas**, **Histórico** e **Perfil**, com alvos de toque de pelo menos 48 px, safe areas e tema claro/escuro. No desktop, a sidebar mantém todos os acessos.
+- **Minha rota e finalização segura**: uma nota por vez, ações individuais, paradas agrupadas, ocorrências, devoluções e desfazer. A carga só pode ser finalizada quando não há entregas pendentes; o bloqueio aparece na interface e é validado também na transação do repositório.
+- **Cargas e Perfil**: novas telas para acompanhar carga ativa, consultar finalizadas e acessar dados do motorista, preferências e atalhos.
+- **Base local preservada**: schema Dexie versão 1 e backup JSON versão 1 continuam iguais; nenhum dado é enviado para servidores.
 
 ## Principais recursos
 
-- **Painel do motorista**: saudação, data, carga ativa, progresso, contadores (notas, paradas, concluídas, pendentes, devoluções, ocorrências), próxima entrega e atalhos.
 - **Carga ativa única**: apenas uma carga em andamento por vez; para criar outra, finalize a atual.
-- **Montagem de carga**: dados de motorista, veículo, placa, data/horário de saída, origem e tempo médio de descarga; inclusão, edição, exclusão e reordenação de entregas antes de salvar. O botão **Adicionar e próximo** mantém a janela aberta e permite cadastrar várias entregas em sequência.
-- **Entrega simplificada**: o formulário **Adicionar entrega** solicita apenas o nome do cliente e um endereço em texto livre, pensado para agilizar o cadastro no atendimento.
-- **Clientes**: cadastro permanente com código interno, endereço, coordenadas opcionais, janela habitual de recebimento, tempo de descarga, instruções de acesso e restrições de veículo.
-- **Preenchimento automático e sugestões**: ao digitar o nome ou o endereço, aparecem sugestões de clientes cadastrados, entregas salvas e do rascunho atual; selecionar uma sugestão preenche os dois campos. Um nome ou endereço exato também completa o outro campo, preservando edições manuais. Ao criar a carga, os pares ficam salvos para as próximas.
-- **Minha rota**: modo **Entrega atual** com uma nota por vez, endereço e abertura do Google Maps; ao concluir, a próxima nota pendente aparece automaticamente. Também exibe paradas ordenadas, entregas agrupadas no mesmo endereço quando as janelas de recebimento se sobrepõem, situação por entrega, ocorrências, próxima parada, ordenação básica por horário, reordenação manual e desfazer a última alteração.
-- **Situações de entrega**: pendente, **Feito** (verde), **Cliente fechado** (laranja, com nova tentativa disponível), pulada, devolução parcial e devolução total. Entregas marcadas como Feito saem das próximas entregas e permanecem no histórico.
-- **Devoluções e ocorrências**: devolução parcial/total abre uma janela com motivo (avaria, produto a mais, vendedor digitou pedido errado ou falta) e descrição livre; o registro fica vinculado à nota e pode ser desfeito.
-- **Navegação**: abre o Google Maps (URL oficial gratuita) priorizando coordenadas válidas e usando o endereço em texto livre ou estruturado como alternativa.
-- **Histórico**: cargas finalizadas em modo somente leitura, com resumo, horários de início/encerramento, progresso, ocorrências e acesso aos detalhes.
-- **Configurações**: dados padrão do motorista/empresa/veículo, origem, horário, janelas de recebimento, tema claro/escuro, backup JSON (exportar/importar), dados de demonstração e remoção deles.
-- **Demonstração**: 12 clientes fictícios e 30 notas fictícias, com 6 entregues e 1 cliente fechado; os dados são marcados com `isDemo` e podem ser removidos sem afetar dados reais.
-- **PWA**: manifest, ícones (inclusive maskable), service worker com precache dos arquivos, funcionamento offline após a primeira carga e instalação na tela inicial.
+- **Montagem de carga**: dados de motorista, veículo, placa, data/horário de saída, origem e tempo médio de descarga; inclusão, edição, exclusão e reordenação de entregas antes de salvar.
+- **Entrega simplificada**: o formulário **Adicionar entrega** pede apenas nome do cliente e endereço em texto livre, com **Adicionar e próximo** para cadastrar várias entregas em sequência.
+- **Sugestões e preenchimento automático**: nome e endereço exibem sugestões de clientes cadastrados, entregas salvas e do rascunho atual; selecionar uma sugestão preenche os dois campos. Dados de demonstração não contaminam sugestões reais.
+- **Clientes**: cadastro permanente com código interno, endereço, coordenadas opcionais, janela habitual, tempo de descarga, instruções de acesso e restrições de veículo.
+- **Situações de entrega**: `pending`, `delivered` (**Feito**, verde), `closed` (**Cliente fechado**, laranja, com nova tentativa), `skipped`, `partial_return` e `full_return`. Devoluções nunca contam como entrega realizada.
+- **Devoluções e ocorrências**: devolução parcial/total exige motivo e descrição; ações de status/ocorrência geram eventos com snapshots para desfazer a última alteração.
+- **Agrupamento de paradas**: somente mesmo endereço normalizado **e** janelas de recebimento sobrepostas. Endereços diferentes nunca são agrupados.
+- **Google Maps**: URL oficial gratuita, priorizando coordenadas válidas e usando o endereço como alternativa. A abertura é manual e não há chave de API.
+- **Histórico**: cargas finalizadas em modo somente leitura, com resumo, horários, progresso, ocorrências e detalhes.
+- **Configurações**: padrões do motorista/empresa/veículo, origem, horário, janelas de recebimento, tema, backup JSON, dados de demonstração e remoção deles.
+- **Demonstração**: 12 clientes fictícios e 30 notas fictícias (`isDemo: true`), removíveis sem afetar dados reais.
+- **PWA**: manifest, ícones, service worker com precache e funcionamento offline após a primeira carga.
 
 ## Stack
 
@@ -33,120 +43,113 @@ MVP de um aplicativo web progressivo (PWA) para motoristas e pequenas distribuid
 | Build | Vite 8, `@vitejs/plugin-react` |
 | PWA | `vite-plugin-pwa` (Workbox `generateSW`) |
 | Testes | Vitest 5, jsdom, Testing Library, `fake-indexeddb` |
-| Backend | Nenhum no MVP |
+| Backend | Nenhum; administração online é apenas planejamento futuro |
 
-## Requisitos
+## Requisitos e comandos
 
-- Node.js 24 (ambiente validado: `v24.21.0`; npm `11.19.0`)
-- Navegador moderno com IndexedDB (Chrome, Edge, Firefox, Safari recentes)
-
-## Instalação e comandos
-
-No Windows PowerShell, use `npm.cmd` caso a execução de `npm.ps1` esteja bloqueada pela política do sistema.
+- Node.js 24 e npm 11 (ambiente validado no Windows PowerShell).
+- Navegador moderno com IndexedDB e, para localização, API de Geolocalização.
 
 ```powershell
 npm.cmd install
 npm.cmd run dev       # servidor de desenvolvimento
 npm.cmd run build     # build de produção em dist/
 npm.cmd run preview   # pré-visualiza o build de produção
-npm.cmd test          # executa os testes uma vez
+npm.cmd test          # testes uma vez
 npm.cmd run test:watch
 npm.cmd run check     # testes + build (verificação completa)
 ```
 
-O servidor de desenvolvimento imprime a URL local (normalmente `http://localhost:5173`). Para testar o PWA instalado/offline, use `preview` ou publique a pasta `dist/`.
+Use `npm.cmd` caso `npm.ps1` esteja bloqueado por ExecutionPolicy.
 
-### Publicar no GitHub Pages
+## Rotas
 
-O repositório inclui o workflow `.github/workflows/deploy.yml`, que testa, gera o build com o caminho base correto do projeto, cria `dist/404.html` para rotas diretas e publica no GitHub Pages.
-
-1. Envie o projeto para um repositório no GitHub (branch `main` ou `master`).
-2. Em **Settings > Pages**, selecione **Source: GitHub Actions**.
-3. Faça push ou rode o workflow **Deploy no GitHub Pages** na aba **Actions**.
-4. O app ficará em `https://<usuario>.github.io/<repositorio>/` (ou na raiz, se o repositório for `<usuario>.github.io`). O workflow calcula `VITE_BASE_PATH` e configura manifest, service worker e rotas do React Router para esse caminho.
-
-### Instalar no celular (PWA)
-
-O projeto já é um PWA instalável, sem backend. O service worker só é ativado em HTTPS (ou em `localhost`):
-
-1. Gere o build com `npm.cmd run build` e publique a pasta `dist/` em uma hospedagem estática HTTPS, ou use um túnel HTTPS durante os testes. Acessar `http://IP-da-rede` no celular não habilita o service worker.
-2. No Android/Chrome, abra o menu e escolha **Instalar app** (ou **Adicionar à tela inicial**). No iPhone/Safari, toque em **Compartilhar > Adicionar à Tela de Início**.
-3. Abra uma vez conectado para guardar os arquivos; depois o app funciona offline. Os dados ficam somente no armazenamento do navegador do aparelho, por isso exporte backup antes de trocar de dispositivo ou limpar os dados do site.
+| Rota | Tela | Finalidade |
+| --- | --- | --- |
+| `/` | Início | Carga ativa, progresso, próxima entrega e ações rápidas |
+| `/rota` | Minha rota | Entrega atual, paradas, ações, ocorrências, desfazer e finalização |
+| `/cargas` | Cargas | Carga ativa, cargas finalizadas e nova carga |
+| `/cargas/nova` | Nova carga | Montagem da carga e bloqueio de finalização com pendências |
+| `/clientes` | Clientes | Cadastro permanente e inclusão na carga ativa |
+| `/historico` | Histórico | Cargas finalizadas |
+| `/historico/:loadId` | Detalhe | Carga finalizada em modo somente leitura |
+| `/perfil` | Perfil | Dados do motorista, tema e atalhos |
+| `/configuracoes` | Configurações | Preferências, backup, demonstração e tema |
 
 ## Como usar
 
-1. Abra o aplicativo e, se desejar, clique em **Carregar demonstração** para explorar com dados fictícios.
-2. Em **Nova carga**, informe os dados da carga, clique em **Adicionar entrega** e informe o nome do cliente e o endereço em texto livre. Use **Adicionar e próximo** para cadastrar várias notas sem fechar a janela; **Concluir cadastro** fecha o modal. As sugestões aparecem enquanto digita em qualquer um dos campos; selecione uma para preencher os dois.
+1. Abra o app e, se quiser explorar, clique em **Carregar demonstração**.
+2. Em **Nova carga**, informe os dados da carga e adicione entregas com nome do cliente e endereço em texto livre. Use **Adicionar e próximo** para cadastrar várias notas e **Concluir cadastro** para fechar o modal.
 3. Clique em **Criar carga**. A carga é salva no IndexedDB e você é levado para **Minha rota**.
-4. Em **Minha rota**, use a **Entrega atual** para concluir uma nota por vez: o botão **Abrir no Google Maps** mostra o endereço e, ao marcar **Concluir**, a próxima pendente aparece automaticamente. Marque **Cliente fechado**, devoluções (com motivo e descrição), ocorrências, ordene/reordene paradas ou desfaça a última alteração.
-5. Finalize a carga para movê-la ao **Histórico** (somente leitura).
-6. Em **Clientes**, mantenha o cadastro permanente e, com uma carga ativa, adicione clientes diretamente à carga.
-7. Em **Configurações**, ajuste padrões, alterne o tema, exporte/importe backup JSON e gerencie os dados de demonstração.
+4. No **Início** ou em **Minha rota**, acompanhe uma entrega por vez. Autorize a localização para ver a proximidade estimada ou use **Escolher entrega** para selecionar manualmente.
+5. Use **Iniciar navegação** para abrir o Google Maps, **Confirmar entrega**, **Cliente fechado**, **Pular**, **Devolução parcial/total** ou **Ocorrência**. A próxima entrega é recalculada automaticamente.
+6. Finalize a carga somente após processar todas as entregas. Cargas finalizadas ficam no **Histórico** em modo somente leitura.
+7. Em **Configurações**, ajuste padrões, tema e backup. Exporte um JSON antes de trocar de aparelho ou limpar o navegador.
 
 ## Estrutura do projeto
 
 ```text
-public/
-  logo.svg                 # marca em SVG
-  icons/                   # ícones PNG do PWA
+public/                         # logo e ícones do PWA
 src/
-  App.jsx                  # rotas com carregamento sob demanda (lazy)
-  main.jsx                 # providers e montagem da aplicação
-  styles/index.css         # Tailwind 4, tema claro/escuro e utilitários
-  constants/               # configurações padrão, situações e ações de entrega
-  database/db.js           # schema Dexie/IndexedDB
-  repositories/            # acesso a dados (settings, clients, loads, deliveries, events)
+  App.jsx                       # rotas lazy
+  main.jsx                      # providers e montagem
+  styles/index.css              # Tailwind 4, tokens, tema e utilitários
+  constants/                    # app, situações e ações de entrega
+  database/db.js                # schema Dexie versão 1
+  repositories/                 # settings, clients, loads, deliveries, events
   services/
-    navigation/            # URL e abertura do Google Maps
-    routing/               # agrupamento, ordenação e estatísticas
-    storage/               # backup JSON e dados de demonstração
-    ocr/                   # placeholder documentado (sem UI falsa)
-  hooks/                   # SettingsProvider/useSettings e useActiveLoad
-  layouts/AppLayout.jsx    # sidebar desktop, header e navegação inferior mobile
-  components/              # UI, formulários de entrega e cliente, cartão de parada e entrega atual
-  pages/                   # Dashboard, Nova carga, Clientes, Rota, Histórico, Configurações, 404
-  tests/                   # testes unitários e smoke tests de interface
+    navigation/                 # Google Maps
+    routing/routeEngine.js      # agrupamento, ordenação e estatísticas
+    routing/selection/          # Haversine, provedor e seleção da próxima entrega
+    storage/                    # backup JSON e demonstração
+    ocr/                        # placeholder documentado
+  hooks/                        # settings, carga ativa, tempo, localização, seleção e ações
+  layouts/AppLayout.jsx         # sidebar desktop, header e navegação inferior mobile
+  components/                   # UI base, formulários, entrega atual, painel e ocorrência
+  pages/                        # Início, Rota, Cargas, Nova carga, Clientes, Histórico, Perfil, Configurações
+  tests/                        # unitários, integração e smoke tests de interface
 docs/
-  DECISIONS.md             # decisões de arquitetura (ADRs resumidos)
-  TESTING.md               # cobertura e checklist manual
+  DECISIONS.md                  # ADRs resumidos
+  DINAMICO-ADMIN.md             # arquitetura administrativa futura (planejamento)
+  TESTING.md                    # cobertura, verificações e checklist manual
 ```
 
 ## Regras de negócio essenciais
 
-- **Uma carga ativa por vez.** O status da carga é `active` ou `completed`.
-- Situações de entrega: `pending`, `delivered` (rótulo **Feito**, verde), `closed` (**Cliente fechado**, laranja), `skipped`, `partial_return` e `full_return`.
-- **Próxima entrega**: prioriza notas `pending`; se não houver, oferece notas `closed` para nova tentativa. Notas `delivered` saem das próximas e permanecem visíveis nas paradas e no histórico.
-- **Agrupamento de paradas**: somente mesmo endereço normalizado **e** janelas de recebimento sobrepostas. Endereços diferentes nunca são agrupados. Entregas novas usam `addressText`; registros legados e de demonstração mantêm os campos estruturados, preservados ao editar sem alterar o endereço.
-- **Progresso**: percentual de entregas `delivered` sobre o total; devoluções são contabilizadas à parte.
-- **Ações por parada**: concluir, cliente fechado, pular, devolução parcial/total e registrar ocorrência aplicam-se a todas as notas daquela parada; na **Entrega atual**, as ações valem para a nota individual exibida.
-- **Devoluções**: parcial/total exigem descrição, aceitam motivo comum e mudam o status para `partial_return`/`full_return`, sem marcar a nota como entregue.
-- **Desfazer**: alterações de situação e ocorrências (inclusive devolução com motivo/descrição) geram eventos com snapshot do estado anterior; o desfazer restaura o último evento e o remove. Edições de cadastro, reordenações e exclusões não entram no histórico de desfazer.
-- **Google Maps**: `https://www.google.com/maps/dir/?api=1&destination=<destino>&travelmode=driving&dir_action=navigate`; coordenadas válidas têm prioridade e, sem elas, é usado o endereço em texto livre ou estruturado. O aviso sobre restrições de caminhões aparece na interface.
-- **Ordenação por horário**: básica, pelo início da janela de recebimento; não calcula distância, trânsito ou otimização geográfica.
-- **Backup**: arquivo JSON com `app: "DINAMICO"`, `version: 1`, `exportedAt` e as tabelas `settings`, `clients`, `loads`, `deliveries` e `events`; a importação valida o arquivo e substitui todos os dados locais.
+- **Uma carga ativa por vez** (`loads.status === 'active'`).
+- **Finalização bloqueada**: `finalizeLoad` rejeita a operação se existir entrega que não seja `delivered` nem devolução (`partial_return`/`full_return`). A UI mantém o botão desabilitado e explica as pendências.
+- **Próxima entrega**: notas `pending` têm preferência; sem pendentes, notas `closed` ficam disponíveis para nova tentativa. `delivered`, devoluções e `skipped` não são elegíveis.
+- **Critério de seleção**: disponibilidade da janela atual, prioridade (campo opcional `priority` do registro, ainda sem edição na interface), prazo (`windowEnd - unloadMinutes`), distância Haversine quando há origem e coordenadas válidas, e sequência como desempate. Sem localização, ordena sem distância e informa que a proximidade não pôde ser calculada.
+- **Agrupamento**: mesmo endereço normalizado **e** janelas sobrepostas; endereços diferentes nunca são agrupados.
+- **Progresso**: entregas `delivered` sobre o total; devoluções são contabilizadas separadamente como pendência resolvida.
+- **Desfazer**: cobre ações de situação e ocorrências, inclusive devolução com motivo/descrição. Edições cadastrais, reordenações e exclusões não entram no histórico de desfazer.
+- **Backup**: `{ app: "DINAMICO", version: 1, exportedAt, data }`, com `settings`, `clients`, `loads`, `deliveries` e `events`. A importação valida o arquivo e substitui todos os dados locais em uma transação.
 
-## Dados e privacidade
+## Dados, privacidade e administração futura
 
-- Tudo é salvo no IndexedDB do próprio navegador. Não há envio de dados para servidores nem telemetria.
-- Limpar os dados do navegador apaga as informações locais; exporte um backup antes.
-- Os dados não são sincronizados entre dispositivos no MVP.
+- Os dados ficam somente no IndexedDB do dispositivo. Não há backend, conta online, telemetria nem envio de dados para servidores.
+- A geolocalização só é solicitada pelo navegador com permissão; não há rastreamento contínuo em segundo plano.
+- Limpar os dados do navegador apaga as informações locais. Exporte um backup antes.
 - O backup contém dados pessoais e comerciais; armazene-o com cuidado.
+- A arquitetura futura de painel administrativo, autenticação, RLS e sincronização está descrita em [docs/DINAMICO-ADMIN.md](./docs/DINAMICO-ADMIN.md), apenas como planejamento. Nenhum projeto Supabase, chave ou serviço externo foi criado.
 
-## Limitações conhecidas do MVP
+## Limitações conhecidas
 
-- Sem backend, login, multiusuário, sincronização ou controle de permissões.
-- Importação de notas (XML, PDF, CSV, planilhas) e OCR (Tesseract.js) ainda não implementados; existe apenas o serviço placeholder e o aviso de etapa futura na interface.
-- Roteirização sem geocodificação, matriz de distância ou otimização (OSRM/VROOM/OpenStreetMap ficam para etapas futuras).
+- Sem backend, login, multiusuário ou sincronização entre dispositivos.
+- A distância é Haversine em linha reta; não há geocodificação, trânsito, tempo real de viagem, OSRM/VROOM ou otimização de rota.
+- A localização depende da permissão e da precisão do dispositivo; sem ela, a seleção manual permanece disponível.
+- Importação de notas (XML, PDF, CSV, planilhas) e OCR (Tesseract.js) ainda não implementadas.
 - Google Maps convencional pode não respeitar restrições de veículos de carga.
-- Sem assinatura digital, emissão de documentos fiscais ou integração com ERPs.
-- Backup é manual, sem criptografia própria nem agendamento.
-- O formulário simplificado de entrega não coleta nota fiscal, janela de recebimento, coordenadas, tempo de descarga nem observações; novos registros usam os padrões das configurações/cliente e endereço em texto livre.
-- A abertura do Google Maps na **Entrega atual** é manual (botão), para evitar bloqueios de pop-up; o endereço da próxima nota aparece na tela assim que a anterior é concluída.
+- Sem assinatura digital, emissão fiscal ou integração com ERPs.
+- Backup manual, sem criptografia própria nem agendamento.
+- Testes automatizados rodam em jsdom; instalação real do PWA, service worker offline e layout em dispositivo físico exigem verificação manual.
 
-## Próximos passos
+## Publicação no GitHub Pages
 
-Consulte [ROADMAP.md](./ROADMAP.md), [ARCHITECTURE.md](./ARCHITECTURE.md), [docs/DECISIONS.md](./docs/DECISIONS.md) e [docs/TESTING.md](./docs/TESTING.md).
+O workflow `.github/workflows/deploy.yml` testa, calcula `VITE_BASE_PATH`, gera o build, cria `dist/404.html` para rotas diretas e publica no GitHub Pages. Em **Settings > Pages**, selecione **Source: GitHub Actions**.
 
-## Versão
+O app fica em `https://<usuario>.github.io/<repositorio>/` (ou na raiz em `<usuario>.github.io`). O service worker só é ativado em HTTPS ou `localhost`; para instalar no celular, publique `dist/` em HTTPS e use **Instalar app** (Android/Chrome) ou **Compartilhar > Adicionar à Tela de Início** (iPhone/Safari).
 
-Consulte [CHANGELOG.md](./CHANGELOG.md).
+## Documentação
+
+Consulte [ARCHITECTURE.md](./ARCHITECTURE.md), [ROADMAP.md](./ROADMAP.md), [docs/DECISIONS.md](./docs/DECISIONS.md), [docs/TESTING.md](./docs/TESTING.md), [docs/DINAMICO-ADMIN.md](./docs/DINAMICO-ADMIN.md) e [CHANGELOG.md](./CHANGELOG.md).

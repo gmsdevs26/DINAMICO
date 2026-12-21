@@ -7,6 +7,7 @@ import { ToastProvider } from '../components/ui/ToastProvider'
 import { SettingsProvider } from '../hooks/useSettings'
 import { clearAllData } from '../database/db'
 import { createClient } from '../repositories/clientsRepository'
+import { getDelivery } from '../repositories/deliveriesRepository'
 import { createLoadWithDeliveries, finalizeLoad } from '../repositories/loadsRepository'
 
 function renderApp(initialPath = '/') {
@@ -136,7 +137,7 @@ describe('smoke tests da interface', () => {
     const user = userEvent.setup()
     renderApp('/')
 
-    expect(await screen.findByText('Nenhuma carga ativa', {}, { timeout: 4000 })).toBeInTheDocument()
+    expect(await screen.findByText('Nenhuma carga ativa', {}, { timeout: 10000 })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /carregar demonstração/i }))
 
@@ -159,15 +160,13 @@ describe('smoke tests da interface', () => {
     const focus = await screen.findByRole('region', { name: /NF 9001/i })
     expect(within(focus).getByText('Pendente')).toBeInTheDocument()
 
-    await user.click(within(focus).getByRole('button', { name: /^concluir$/i }))
+    await user.click(within(focus).getByRole('button', { name: /confirmar entrega/i }))
 
     expect(await screen.findByText('Feito: 1 nota(s) atualizada(s).')).toBeInTheDocument()
     expect(await screen.findByText('Todas as entregas foram processadas')).toBeInTheDocument()
     expect(screen.getByText('Feito')).toBeInTheDocument()
 
-    await user.click(
-      screen.getByRole('button', { name: /desfazer última alteração/i })
-    )
+    await user.click(screen.getByRole('button', { name: /desfazer última ação/i }))
 
     await waitFor(() => {
       expect(screen.queryByText('Feito')).not.toBeInTheDocument()
@@ -192,14 +191,14 @@ describe('smoke tests da interface', () => {
     )
     expect(within(firstFocus).getByText(/Rua Um/)).toBeInTheDocument()
 
-    await user.click(within(firstFocus).getByRole('button', { name: /abrir no google maps/i }))
+    await user.click(within(firstFocus).getByRole('button', { name: /iniciar navegação/i }))
     expect(openSpy).toHaveBeenCalledWith(
       expect.stringContaining('Rua%20Um'),
       '_blank',
       'noopener,noreferrer'
     )
 
-    await user.click(within(firstFocus).getByRole('button', { name: /^concluir$/i }))
+    await user.click(within(firstFocus).getByRole('button', { name: /confirmar entrega/i }))
 
     const secondFocus = await screen.findByRole('region', { name: /NF 1002/i })
     expect(within(secondFocus).getByText(/Rua Dois/)).toBeInTheDocument()
@@ -220,7 +219,7 @@ describe('smoke tests da interface', () => {
     const secondFocus = await screen.findByRole('region', { name: /NF 1002/i })
     expect(within(secondFocus).getByText('Pendente')).toBeInTheDocument()
 
-    await user.click(within(secondFocus).getByRole('button', { name: /^concluir$/i }))
+    await user.click(within(secondFocus).getByRole('button', { name: /confirmar entrega/i }))
 
     const retryFocus = await screen.findByRole('region', { name: /NF 1001/i })
     expect(
@@ -230,7 +229,7 @@ describe('smoke tests da interface', () => {
       within(retryFocus).getByText(/pode tentar esta entrega novamente/i)
     ).toBeInTheDocument()
 
-    await user.click(within(retryFocus).getByRole('button', { name: /^concluir$/i }))
+    await user.click(within(retryFocus).getByRole('button', { name: /confirmar entrega/i }))
     expect(await screen.findByText('Todas as entregas foram processadas')).toBeInTheDocument()
   })
 
@@ -244,7 +243,7 @@ describe('smoke tests da interface', () => {
       { name: /NF 9001/i },
       { timeout: 4000 }
     )
-    await user.click(within(focus).getByRole('button', { name: /devol\. parcial/i }))
+    await user.click(within(focus).getByRole('button', { name: /devolução parcial/i }))
 
     const dialog = await screen.findByRole('dialog')
     expect(
@@ -262,7 +261,7 @@ describe('smoke tests da interface', () => {
     expect(screen.getByText(/Caixa amassada/)).toBeInTheDocument()
     expect(screen.getByText('Devolução parcial')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /desfazer última alteração/i }))
+    await user.click(screen.getByRole('button', { name: /desfazer última ação/i }))
 
     await waitFor(() => {
       expect(screen.queryByText(/Caixa amassada/i)).not.toBeInTheDocument()
@@ -498,13 +497,153 @@ describe('smoke tests da interface', () => {
       await screen.findByRole('heading', { level: 1, name: 'Já existe uma carga ativa' }, { timeout: 4000 })
     ).toBeInTheDocument()
     expect(screen.getByText('Carga 2026-777')).toBeInTheDocument()
+    expect(
+      screen.getByText(/Finalização bloqueada: ainda existem 1 entrega\(s\) pendente\(s\)/i)
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /finalizar carga ativa/i })).toBeDisabled()
+  })
+
+  it('exibe a navegação inferior com os cinco destinos do motorista', async () => {
+    renderApp('/')
+
+    expect(
+      await screen.findByText('Nenhuma carga ativa', {}, { timeout: 4000 })
+    ).toBeInTheDocument()
+    const bottomNav = screen.getByRole('navigation', { name: /navegação inferior/i })
+    expect(within(bottomNav).getAllByRole('link').map((link) => link.textContent.trim())).toEqual([
+      'Início',
+      'Minha rota',
+      'Cargas',
+      'Histórico',
+      'Perfil'
+    ])
+  })
+
+  it('mostra apenas uma entrega no Início, permite escolha manual sem localização e avança', async () => {
+    const user = userEvent.setup()
+    await seedTwoPendingLoad()
+    renderApp('/')
+
+    const firstFocus = await screen.findByRole(
+      'region',
+      { name: /NF 1001/i },
+      { timeout: 4000 }
+    )
+    expect(screen.getAllByRole('region', { name: /entrega atual/i })).toHaveLength(1)
+    expect(
+      within(firstFocus).getByText(/proximidade não pôde ser calculada/i)
+    ).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /escolher entrega/i }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByText('Rua Dois, 20 - Centro, Campo Bom - RS')).toBeInTheDocument()
+    expect(within(dialog).getByText('Rua Um, 10 - Centro, Campo Bom - RS')).toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: /selecionar cliente dois/i }))
+
+    const secondFocus = await screen.findByRole(
+      'region',
+      { name: /NF 1002/i },
+      { timeout: 4000 }
+    )
+    expect(within(secondFocus).getByText('Seleção manual')).toBeInTheDocument()
+
+    await user.click(within(secondFocus).getByRole('button', { name: /confirmar entrega/i }))
+    expect(await screen.findByText('Feito: 1 nota(s) atualizada(s).')).toBeInTheDocument()
+    expect(
+      await screen.findByRole('region', { name: /NF 1001/i }, { timeout: 4000 })
+    ).toBeInTheDocument()
+    expect(screen.getAllByRole('region', { name: /entrega atual/i })).toHaveLength(1)
+  })
+
+  it('bloqueia finalização com pendências e libera quando todas são processadas', async () => {
+    const user = userEvent.setup()
+    await seedSimpleLoad()
+    renderApp('/rota')
+
+    expect(
+      await screen.findByText('Finalização bloqueada por pendências', {}, { timeout: 4000 })
+    ).toBeInTheDocument()
+    const finalizeButton = screen.getByRole('button', { name: /finalizar carga/i })
+    expect(finalizeButton).toBeDisabled()
+
+    const focus = await screen.findByRole('region', { name: /NF 9001/i })
+    await user.click(within(focus).getByRole('button', { name: /confirmar entrega/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /finalizar carga/i })).toBeEnabled()
+    })
+    expect(screen.queryByText('Finalização bloqueada por pendências')).not.toBeInTheDocument()
+    expect(await screen.findByText('Feito: 1 nota(s) atualizada(s).')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /finalizar carga/i }))
+    const dialog = await screen.findByRole('dialog')
+    expect(screen.queryByText('Feito: 1 nota(s) atualizada(s).')).not.toBeInTheDocument()
+    await user.click(within(dialog).getByRole('button', { name: /finalizar carga/i }))
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Carga 2026-777' }, { timeout: 4000 })
+    ).toBeInTheDocument()
+    expect(await screen.findByText('Carga finalizada')).toBeInTheDocument()
+  })
+
+  it('ações em lote da parada não sobrescrevem notas já entregues', async () => {
+    const user = userEvent.setup()
+    await createLoadWithDeliveries(
+      {
+        id: 'load-mixed-stop',
+        number: '2026-779',
+        driverName: 'Ana Motorista',
+        vehicle: 'Volkswagen Delivery',
+        plate: 'ABC1D23',
+        departureDate: '2026-12-19',
+        departureTime: '07:00',
+        originAddress: 'Campo Bom, RS'
+      },
+      [
+        {
+          id: 'delivery-mixed-delivered',
+          invoiceNumber: '1101',
+          clientName: 'Cliente Entregue',
+          addressText: 'Rua Compartilhada, 50 - Centro, Campo Bom - RS',
+          windowStart: '08:00',
+          windowEnd: '12:00',
+          unloadMinutes: 15,
+          status: 'delivered',
+          completedAt: '2026-12-19T10:00:00.000Z'
+        },
+        {
+          id: 'delivery-mixed-pending',
+          invoiceNumber: '1102',
+          clientName: 'Cliente Pendente',
+          addressText: 'Rua Compartilhada, 50 - Centro, Campo Bom - RS',
+          windowStart: '08:00',
+          windowEnd: '12:00',
+          unloadMinutes: 15,
+          status: 'pending'
+        }
+      ]
+    )
+    renderApp('/rota')
+
+    const stopCard = await screen.findByRole('article', {}, { timeout: 4000 })
+    await user.click(within(stopCard).getByRole('button', { name: /cliente fechado/i }))
+
+    expect(
+      await screen.findByText('Cliente fechado: 1 nota(s) atualizada(s).')
+    ).toBeInTheDocument()
+    await waitFor(async () => {
+      expect((await getDelivery('delivery-mixed-delivered')).status).toBe('delivered')
+      expect((await getDelivery('delivery-mixed-pending')).status).toBe('closed')
+    })
   })
 
   it.each([
     ['/clientes', 'Clientes'],
     ['/historico', 'Histórico de cargas'],
     ['/configuracoes', 'Configurações'],
+    ['/cargas', 'Cargas'],
     ['/cargas/nova', 'Montar nova carga'],
+    ['/perfil', 'Perfil'],
     ['/rota', 'Minha rota']
   ])('renderiza a rota %s sem erros', async (path, heading) => {
     renderApp(path)

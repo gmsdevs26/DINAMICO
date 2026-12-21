@@ -138,24 +138,25 @@ export default function ClientsPage() {
           <Input
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="Pesquisar por nome, código ou cidade"
-            className="pl-10 pr-10"
+            placeholder="Nome, código ou cidade"
+            className="pl-10 pr-14"
             aria-label="Pesquisar clientes"
           />
           {search && (
             <button
               type="button"
               onClick={() => setSearch('')}
-              className="absolute right-2.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-lg text-ink-soft transition hover:bg-surface-muted hover:text-ink"
+              className="absolute right-0.5 top-1/2 flex h-12 w-12 -translate-y-1/2 items-center justify-center rounded-xl text-ink-soft transition hover:bg-surface-muted hover:text-ink"
               aria-label="Limpar pesquisa"
             >
-              <X size={16} />
+              <X size={16} aria-hidden="true" />
             </button>
           )}
         </div>
 
         <p className="text-xs font-medium text-ink-soft">
-          {filteredClients.length} de {clients.length} cliente(s)
+          {filteredClients.length} de {clients.length}{' '}
+          {clients.length === 1 ? 'cliente' : 'clientes'}
         </p>
       </div>
 
@@ -214,7 +215,7 @@ export default function ClientsPage() {
                   <button
                     type="button"
                     onClick={() => openEditClient(client)}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-ink-soft transition hover:bg-surface-muted hover:text-ink"
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-ink-soft transition hover:bg-surface-muted hover:text-ink"
                     aria-label={`Editar cliente ${client.name}`}
                     title="Editar cliente"
                   >

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useMemo, useState } from 'react
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react'
 import { createId } from '../../utils/id'
 
-const ToastContext = createContext(null)
+export const ToastContext = createContext(null)
 
 const TOAST_META = {
   success: {
@@ -29,12 +29,20 @@ export function ToastProvider({ children }) {
     setToasts((current) => current.filter((toast) => toast.id !== id))
   }, [])
 
+  const clear = useCallback(() => setToasts([]), [])
+
   const push = useCallback(
     (message, options = {}) => {
       const id = createId('toast')
       const type = options.type ?? 'success'
 
-      setToasts((current) => [...current, { id, message, type }])
+      setToasts((current) => {
+        const withoutDuplicate = current.filter(
+          (toast) => toast.message !== message || toast.type !== type
+        )
+
+        return [...withoutDuplicate, { id, message, type }].slice(-2)
+      })
       window.setTimeout(() => dismiss(id), options.duration ?? 4500)
 
       return id
@@ -48,9 +56,10 @@ export function ToastProvider({ children }) {
       success: (message, options) => push(message, { ...options, type: 'success' }),
       error: (message, options) => push(message, { ...options, type: 'error' }),
       info: (message, options) => push(message, { ...options, type: 'info' }),
-      dismiss
+      dismiss,
+      clear
     }),
-    [push, dismiss]
+    [push, dismiss, clear]
   )
 
   return (
@@ -59,7 +68,7 @@ export function ToastProvider({ children }) {
       <div
         aria-live="polite"
         aria-atomic="false"
-        className="pointer-events-none fixed inset-x-4 bottom-24 z-[70] flex flex-col gap-2 sm:left-auto sm:right-6 sm:bottom-6 sm:w-96"
+        className="pointer-events-none fixed inset-x-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-[70] flex flex-col gap-2 sm:left-auto sm:right-6 sm:bottom-6 sm:w-96"
       >
         {toasts.map((toast) => {
           const meta = TOAST_META[toast.type] ?? TOAST_META.info
@@ -71,15 +80,15 @@ export function ToastProvider({ children }) {
               role="status"
               className={`pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 shadow-lg shadow-black/5 animate-slide-up ${meta.className}`}
             >
-              <Icon size={19} className={`mt-0.5 shrink-0 ${meta.iconClass}`} />
+              <Icon size={19} className={`mt-0.5 shrink-0 ${meta.iconClass}`} aria-hidden="true" />
               <p className="flex-1 text-sm leading-relaxed">{toast.message}</p>
               <button
                 type="button"
                 onClick={() => dismiss(toast.id)}
-                className="rounded-lg p-1 text-ink-soft transition hover:bg-surface-muted hover:text-ink"
+                className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-ink-soft transition hover:bg-surface-muted hover:text-ink"
                 aria-label="Fechar aviso"
               >
-                <X size={16} />
+                <X size={16} aria-hidden="true" />
               </button>
             </div>
           )

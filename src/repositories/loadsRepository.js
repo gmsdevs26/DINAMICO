@@ -1,4 +1,4 @@
-import { DELIVERY_STATUS } from '../constants/deliveryStatus'
+import { DELIVERY_STATUS, isReturnStatus } from '../constants/deliveryStatus'
 import { db } from '../database/db'
 import { nowISO } from '../utils/dates'
 import { createId } from '../utils/id'
@@ -85,15 +85,29 @@ export async function createLoadWithDeliveries(loadValues, deliveryValues) {
 }
 
 export async function finalizeLoad(id) {
-  const completedAt = nowISO()
+  return db.transaction('rw', [db.loads, db.deliveries], async () => {
+    const deliveries = await db.deliveries.where('loadId').equals(id).toArray()
+    const pending = deliveries.filter(
+      (delivery) =>
+        delivery.status !== DELIVERY_STATUS.DELIVERED && !isReturnStatus(delivery.status)
+    ).length
 
-  await db.loads.update(id, {
-    status: 'completed',
-    completedAt,
-    updatedAt: completedAt
+    if (pending > 0) {
+      throw new Error(
+        `Ainda existem ${pending} entrega(s) pendente(s). Resolva todas antes de finalizar a carga.`
+      )
+    }
+
+    const completedAt = nowISO()
+
+    await db.loads.update(id, {
+      status: 'completed',
+      completedAt,
+      updatedAt: completedAt
+    })
+
+    return db.loads.get(id)
   })
-
-  return getLoad(id)
 }
 
 export async function updateLoad(id, values) {

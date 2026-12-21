@@ -1,6 +1,6 @@
 # Decisões de arquitetura (ADRs resumidos)
 
-Registro das principais escolhas do MVP DINAMICO 0.1.0, com contexto, decisão e consequências.
+Registro das principais escolhas do DINAMICO, com contexto, decisão e consequências. Os ADRs 001–014 documentam o MVP 0.1.0; os ADRs 015–020 registram a evolução 2.0.0.
 
 ## ADR-001 — Persistência local-first com IndexedDB e Dexie
 
@@ -85,3 +85,39 @@ Registro das principais escolhas do MVP DINAMICO 0.1.0, com contexto, decisão e
 - **Contexto**: o app é local-first e não precisa de servidor; é preciso publicar o PWA em HTTPS gratuitamente para instalação no celular.
 - **Decisão**: usar GitHub Pages com build estático via Actions. O workflow calcula `VITE_BASE_PATH` (`/` para `<usuario>.github.io`, `/<repositorio>/` nos demais), roda testes e build, copia `index.html` para `404.html` e publica `dist/`. O Vite aplica o base em assets, manifest (`start_url`/`scope`/ícones) e service worker; `BrowserRouter` usa `import.meta.env.BASE_URL` como `basename`.
 - **Consequências**: hospedagem gratuita em HTTPS e rotas diretas funcionando no subcaminho; não há backend nem segredos no build. A publicação depende de repositório remoto no GitHub e de ativar **Settings > Pages > Source: GitHub Actions**; cada push em `main`/`master` gera novo deploy.
+
+## ADR-015 — Seleção inteligente da próxima entrega com provedor de distância plugável
+
+- **Contexto**: o motorista precisa de uma orientação simples de qual nota atender primeiro, considerando horários, prioridade e proximidade, sem depender de APIs pagas nem de backend.
+- **Decisão**: criar um módulo puro em `src/services/routing/selection/` com `selectNextDelivery`, `getDeliveryWindowState`, `haversineKm` e `resolveDistanceProvider`. O ranking prioriza `pending` sobre `closed`; disponibilidade atual da janela sobre janelas futuras; maior prioridade; menor prazo (`windowEnd - unloadMinutes`); menor distância estimada quando há localização e coordenadas; menor sequência; id. Sem localização ou coordenadas, o ranking continua sem distância e informa o motivo. `closed` vira retentativa somente quando não há pendentes. Próximos horários são ordenados por início de janela.
+- **Consequências**: regra determinística, testável e offline. Haversine é apenas distância em linha reta, não rodoviária/ETA. O contrato de provedor permite adaptadores futuros OSRM/VROOM sem alterar UI ou repositórios. A seleção manual tem precedência enquanto a entrega continuar elegível.
+
+## ADR-016 — Geolocalização opt-in, descritiva e com fallback manual
+
+- **Contexto**: usar a posição do motorista melhora a sugestão de proximidade, mas pode ser negada, imprecisa ou indisponível em galpões e áreas rurais.
+- **Decisão**: solicitar posição somente após permissão do navegador por meio de `useDriverLocation`. Expor estados de disponibilidade/permissão e nunca inventar distância sem origem e coordenadas válidas. Sem localização, a interface informa que a proximidade não pôde ser calculada e mantém a escolha manual de qualquer entrega elegível.
+- **Consequências**: o app permanece funcional offline ou sem permissão. Não há rastreamento contínuo em segundo plano, histórico de posições nem envio de localização para servidores. Coordenadas da entrega usam fallback do cliente vinculado quando ausentes.
+
+## ADR-017 — Navegação mobile de 5 destinos e novas telas Cargas/Perfil
+
+- **Contexto**: a experiência anterior expunha muitos acessos na navegação mobile e não tinha uma área dedicada a cargas e perfil.
+- **Decisão**: a navegação inferior mobile contém exatamente **Início**, **Minha rota**, **Cargas**, **Histórico** e **Perfil**, com safe areas e alvos de toque ≥ 48 px. A sidebar desktop mantém também **Nova carga**, **Clientes** e **Configurações**. Criar `LoadsPage` (`/cargas`) e `ProfilePage` (`/perfil`), mantendo as rotas existentes.
+- **Consequências**: foco maior no fluxo do motorista e descoberta gradual das áreas administrativas. A sidebar e a navegação inferior compartilham o mesmo layout, e o conteúdo reserva espaço para a barra inferior (`pb-mobile-nav`) e safe areas.
+
+## ADR-018 — Finalização de carga bloqueada por pendências na UI e no repositório
+
+- **Contexto**: finalizar uma carga com notas não processadas fazia pendências desaparecerem da operação e distorciam o histórico.
+- **Decisão**: considerar resolvida somente entrega `delivered` ou devolução (`partial_return`/`full_return`). `pending`, `closed` e `skipped` bloqueiam a finalização. A UI desabilita o botão e mostra aviso em Minha rota e Nova carga; `finalizeLoad` revalida em transação `rw` sobre `loads` e `deliveries` e rejeita com mensagem clara se houver pendências. Ao finalizar, a carga vai para o histórico em modo somente leitura.
+- **Consequências**: histórico íntegro e proteção contra chamadas diretas ou corridas. O motorista precisa confirmar entregas ou registrar devoluções antes de encerrar. Loads já finalizadas com pendências legadas permanecem somente leitura e não são reabertas.
+
+## ADR-019 — Administração online como planejamento separado, sem backend no MVP
+
+- **Contexto**: existe demanda futura por painel administrativo, multiusuário e sincronização, mas o produto atual é local-first e não deve introduzir custo, segredos ou coleta de dados sem aprovação.
+- **Decisão**: documentar a arquitetura futura em `docs/DINAMICO-ADMIN.md` usando Supabase/PostgreSQL, Auth, RLS, Realtime, Storage, Edge Functions e outbox idempotente, com isolamento por `company_id`. Nenhum projeto, chave, tabela remota ou login é criado nesta versão.
+- **Consequências**: decisões de segurança e privacidade ficam registradas para revisão antes da implementação. O PWA continua sem backend, e qualquer migração futura exigirá aprovação, análise de LGPD, testes de RLS e importação explícita de dados locais.
+
+## ADR-020 — Versão 2.0.0 sem alteração de schema ou backup
+
+- **Contexto**: a versão 2.0.0 muda substancialmente a experiência do motorista e lê campos opcionais em entregas, mas os dados existentes precisam continuar abrindo sem migração arriscada.
+- **Decisão**: manter `db.version(1)` e backup `version: 1`. Campos opcionais como `priority` não são indexados nem exigem migração; a seleção trata ausência como prioridade normal. O backup continua exportando as cinco tabelas em transação.
+- **Consequências**: atualização sem perda de dados locais e compatibilidade de backup. A versão semântica do produto avança para 2.0.0 em `package.json`, `package-lock.json` e `src/constants/app.js`; futuras mudanças de schema devem criar `db.version(2)` com migração preservando registros.

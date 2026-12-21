@@ -133,7 +133,13 @@ export async function applyStatusAction(loadId, deliveryIds, status, label, opti
 
     const eventId = await db.events.add(event)
 
-    return { eventId, count: existingDeliveries.length, label }
+    return {
+      eventId,
+      count: existingDeliveries.length,
+      label,
+      appliedAt: now,
+      completedAt: status === DELIVERY_STATUS.DELIVERED ? now : null
+    }
   })
 }
 

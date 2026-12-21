@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowUp,
   CheckCircle2,
@@ -155,6 +156,16 @@ export default function NewLoadPage() {
   }
 
   async function handleFinalizeActive() {
+    const pending = computeLoadStats(activeDeliveries ?? []).pending
+
+    if (pending > 0) {
+      toast.error(
+        `Ainda existem ${pending} entrega(s) pendente(s). Resolva todas antes de finalizar a carga.`
+      )
+      setFinalizeOpen(false)
+      return
+    }
+
     setFinalizing(true)
 
     try {
@@ -272,20 +283,47 @@ export default function NewLoadPage() {
             </Button>
           </div>
 
-          <div className="mt-4 flex items-start gap-2.5 rounded-xl bg-surface-muted px-3.5 py-3 text-xs leading-relaxed text-ink-soft">
-            <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-            <p>
-              Para criar outra carga, finalize a atual. As entregas pendentes continuarão visíveis
-              no histórico. Se a carga ativa for uma demonstração, ela também pode ser removida em
-              Configurações.
-            </p>
-          </div>
+          {activeStats.pending > 0 ? (
+            <div
+              role="status"
+              className="mt-4 flex items-start gap-2.5 rounded-xl border border-brand-orange/30 bg-brand-orange/10 px-3.5 py-3 text-xs leading-relaxed text-amber-800 dark:text-orange-200"
+            >
+              <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <p>
+                Finalização bloqueada: ainda existem {activeStats.pending} entrega(s) pendente(s).
+                Resolva todas as entregas na rota antes de finalizar a carga.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-4 flex items-start gap-2.5 rounded-xl bg-surface-muted px-3.5 py-3 text-xs leading-relaxed text-ink-soft">
+              <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+              <p>
+                Todas as entregas foram processadas. Você pode finalizar a carga para criar outra.
+                Se a carga ativa for uma demonstração, ela também pode ser removida em
+                Configurações.
+              </p>
+            </div>
+          )}
 
           <div className="mt-4">
             <Button
               variant="outline"
               icon={CheckCircle2}
-              onClick={() => setFinalizeOpen(true)}
+              onClick={() => {
+                if (activeStats.pending > 0) {
+                  toast.error(
+                    `Ainda existem ${activeStats.pending} entrega(s) pendente(s). Resolva todas antes de finalizar a carga.`
+                  )
+                  return
+                }
+                setFinalizeOpen(true)
+              }}
+              disabled={activeStats.pending > 0 || finalizing}
+              title={
+                activeStats.pending > 0
+                  ? 'Resolva as entregas pendentes antes de finalizar'
+                  : 'Finalizar carga ativa'
+              }
             >
               Finalizar carga ativa
             </Button>
@@ -293,19 +331,15 @@ export default function NewLoadPage() {
         </Card>
 
         <ConfirmDialog
-          open={finalizeOpen}
+          open={finalizeOpen && activeStats.pending === 0}
           onClose={() => {
             if (!finalizing) setFinalizeOpen(false)
           }}
           onConfirm={handleFinalizeActive}
           title="Finalizar a carga ativa?"
-          description={
-            activeStats.pending > 0
-              ? `Existem ${activeStats.pending} entrega(s) pendente(s). Elas permanecerão no histórico para consulta.`
-              : 'Todas as entregas foram processadas. A carga será movida para o histórico.'
-          }
+          description="Todas as entregas foram processadas. A carga será movida para o histórico."
           confirmLabel="Finalizar carga"
-          tone={activeStats.pending > 0 ? 'danger' : 'primary'}
+          tone="primary"
           loading={finalizing}
         />
       </>
@@ -558,24 +592,24 @@ export default function NewLoadPage() {
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-1 self-end sm:self-start">
+                      <div className="flex shrink-0 flex-wrap items-center gap-1.5 self-end sm:self-start">
                         <button
                           type="button"
                           onClick={() => moveDraft(delivery, 'up')}
                           disabled={index === 0}
-                          className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-soft transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-35"
+                          className="flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-surface text-ink-soft transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-35"
                           aria-label={`Mover entrega ${delivery.invoiceNumber || delivery.clientName} para cima`}
                         >
-                          <ArrowUp size={15} />
+                          <ArrowUp size={18} />
                         </button>
                         <button
                           type="button"
                           onClick={() => moveDraft(delivery, 'down')}
                           disabled={index === deliveries.length - 1}
-                          className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-soft transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-35"
+                          className="flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-surface text-ink-soft transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-35"
                           aria-label={`Mover entrega ${delivery.invoiceNumber || delivery.clientName} para baixo`}
                         >
-                          <ArrowDown size={15} />
+                          <ArrowDown size={18} />
                         </button>
                         <button
                           type="button"
@@ -583,18 +617,18 @@ export default function NewLoadPage() {
                             setEditingDraft(delivery)
                             setFormOpen(true)
                           }}
-                          className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-soft transition hover:text-ink"
+                          className="flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-surface text-ink-soft transition hover:text-ink"
                           aria-label={`Editar entrega ${delivery.invoiceNumber || delivery.clientName}`}
                         >
-                          <Pencil size={15} />
+                          <Pencil size={17} />
                         </button>
                         <button
                           type="button"
                           onClick={() => setDeleteTarget(delivery)}
-                          className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-red-500 transition hover:bg-brand-red/10"
+                          className="flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-surface text-red-500 transition hover:bg-brand-red/10"
                           aria-label={`Excluir entrega ${delivery.invoiceNumber || delivery.clientName}`}
                         >
-                          <Trash2 size={15} />
+                          <Trash2 size={17} />
                         </button>
                       </div>
                     </div>
@@ -634,7 +668,7 @@ export default function NewLoadPage() {
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-[11px] leading-relaxed text-ink-soft">
+              <p className="mt-2 text-xs leading-relaxed text-ink-soft">
                 As notas continuam individuais e podem ser editadas separadamente. Endereços
                 diferentes nunca são agrupados automaticamente.
               </p>

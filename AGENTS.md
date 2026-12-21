@@ -6,8 +6,8 @@ Este arquivo orienta agentes de IA e pessoas desenvolvedoras que forem alterar o
 
 - Produto: DINAMICO, PWA de logística/entregas em português brasileiro.
 - Stack: React 19 + Vite 8 + Tailwind CSS 4 + Dexie/IndexedDB + PWA (vite-plugin-pwa). JavaScript/JSX, sem TypeScript.
-- Arquitetura local-first; **não há backend** no MVP. Não introduza servidor, banco remoto ou API sem solicitação explícita e plano de migração.
-- Documentação de referência: `README.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `docs/DECISIONS.md`, `docs/TESTING.md`.
+- Arquitetura local-first; **não há backend** no MVP. Não introduza servidor, banco remoto ou API sem solicitação explícita e plano de migração. `docs/DINAMICO-ADMIN.md` é somente planejamento futuro.
+- Documentação de referência: `README.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `docs/DECISIONS.md`, `docs/TESTING.md`, `docs/DINAMICO-ADMIN.md`.
 
 ## Comandos
 
@@ -43,6 +43,9 @@ npm.cmd run check   # obrigatório antes de considerar a tarefa concluída
 ## Regras de negócio que não devem ser quebradas
 
 - Apenas **uma carga ativa** (`loads.status === 'active'`) por vez.
+- Carga só pode ser finalizada sem pendências: apenas `delivered` e devoluções (`partial_return`/`full_return`) contam como resolvidas. `finalizeLoad` valida em transação e a UI bloqueia com aviso.
+- Seleção da próxima entrega: `pending` antes de `closed`; `delivered`, devoluções e `skipped` não são elegíveis. Considera janela, prioridade opcional, prazo com descarga, Haversine (estimativa em linha reta) e sequência. Sem localização/coordenadas, nunca inventar distância; seleção manual permanece disponível.
+- Geolocalização somente com permissão do navegador e sem rastreamento em segundo plano.
 - Situações válidas: `pending`, `delivered`, `closed`, `skipped`, `partial_return`, `full_return`.
 - Agrupamento apenas com **mesmo endereço normalizado E janelas sobrepostas**. Nunca agrupar endereços diferentes.
 - Ações de parada (status/ocorrência) geram eventos com snapshots para desfazer. Preserve o formato de `events.previousStates`.
@@ -55,7 +58,7 @@ npm.cmd run check   # obrigatório antes de considerar a tarefa concluída
 
 - Testes em `src/tests/` com Vitest + Testing Library + `fake-indexeddb/auto` (configurado em `src/tests/setup.js`).
 - Use `clearAllData()` em `beforeEach` para isolar testes de banco.
-- Cobertura atual: janelas de horário, roteirização, duplicidades, Google Maps, validações, repositórios/desfazer, backup, demo e smoke tests de interface.
+- Cobertura atual: janelas de horário, roteirização, seleção da próxima entrega/Haversine, duplicidades, Google Maps, validações, repositórios/desfazer/finalização, backup, demo e smoke tests de interface (10 arquivos, 92 testes).
 - Ao alterar regras, adicione/atualize testes. Ao final rode `npm.cmd run check`.
 - Testes jsdom não cobrem instalação real do PWA/service worker, IndexedDB real do navegador ou layout visual; mudanças de UI/PWA devem ser verificadas manualmente com `dev`/`preview`.
 
@@ -64,6 +67,19 @@ npm.cmd run check   # obrigatório antes de considerar a tarefa concluída
 - Nunca commitar segredos, tokens, `.env` ou backups com dados reais (`dinamico-backup-*.json`, `backups/`).
 - Não executar commit, push ou PR sem pedido explícito.
 - Antes de encerrar uma tarefa, informe o que mudou, testes executados e limitações.
+
+## Skills do OpenCode
+
+Skills disponíveis para orientar o desenvolvimento. Leia o `SKILL.md` correspondente antes de tarefas da área e carregue pela ferramenta de skills quando aplicável:
+
+- `frontend-design` (`.opencode/skills/frontend-design/SKILL.md`): direção visual distinta, tipografia e crítica de design para novas interfaces.
+- `dinamico-mobile-ux`: experiência mobile-first do motorista, uma entrega por vez, toques de 48px, safe areas, confirmação, pendências e seleção manual.
+- `dinamico-dashboard-design`: identidade azul-marinho, verde-esmeralda e branco, tokens, hierarquia, estados e acessibilidade visual.
+- `dinamico-react-quality`: padrões React/JSX, separação de camadas, hooks, tratamento assíncrono, acessibilidade e dependências.
+- `dinamico-database-security`: schema Dexie e migrações, transações, backup, dados demo, segurança local e planejamento RLS/Supabase.
+- `dinamico-testing`: padrões Vitest/Testing Library/fake-indexeddb, cenários de negócio obrigatórios e limitações do jsdom.
+
+As skills locais ficam em `.opencode/skills/<nome>/SKILL.md`. Ao criar ou alterar uma skill, mantenha frontmatter com `name` e `description`, instruções práticas e critérios de qualidade, e atualize esta lista.
 
 ## Idioma da comunicação
 

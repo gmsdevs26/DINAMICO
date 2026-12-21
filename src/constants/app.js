@@ -1,6 +1,6 @@
 export const APP_NAME = 'DINAMICO'
 export const APP_SLOGAN = 'Logística inteligente. Entregas eficientes.'
-export const APP_VERSION = '0.1.0'
+export const APP_VERSION = '2.0.0'
 
 export const DEFAULT_RECEIVING_WINDOWS = Object.freeze({
   morning: Object.freeze({ start: '08:00', end: '12:00' }),

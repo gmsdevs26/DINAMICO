@@ -14,7 +14,7 @@ import Badge from '../ui/Badge'
 import Button from '../ui/Button'
 import { useToast } from '../ui/ToastProvider'
 import { STATUS_ACTIONS } from '../../constants/deliveryActions'
-import { DELIVERY_STATUS, getStatusMeta } from '../../constants/deliveryStatus'
+import { DELIVERY_STATUS, getStatusMeta, isRetryableStatus } from '../../constants/deliveryStatus'
 import { formatAddressShort } from '../../utils/address'
 import { formatWindow } from '../../utils/deliveryWindows'
 import { formatTimeBR } from '../../utils/dates'
@@ -57,7 +57,10 @@ export default function StopCard({
     }
   }
 
-  const resolutionDisabled = readOnly || stop.allDelivered || Boolean(busyAction)
+  const actionableCount = stop.deliveries.filter((delivery) =>
+    isRetryableStatus(delivery.status)
+  ).length
+  const resolutionDisabled = readOnly || actionableCount === 0 || Boolean(busyAction)
 
   return (
     <article
@@ -104,21 +107,21 @@ export default function StopCard({
               type="button"
               onClick={onMoveUp}
               disabled={!canMoveUp}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-soft transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-35"
+              className="flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-surface text-ink-soft transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-35"
               aria-label={`Mover parada ${stop.sequence} para cima`}
               title="Mover para cima"
             >
-              <ArrowUp size={16} />
+              <ArrowUp size={18} />
             </button>
             <button
               type="button"
               onClick={onMoveDown}
               disabled={!canMoveDown}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-soft transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-35"
+              className="flex h-12 w-12 items-center justify-center rounded-xl border border-line bg-surface text-ink-soft transition hover:text-ink disabled:cursor-not-allowed disabled:opacity-35"
               aria-label={`Mover parada ${stop.sequence} para baixo`}
               title="Mover para baixo"
             >
-              <ArrowDown size={16} />
+              <ArrowDown size={18} />
             </button>
           </div>
         )}
@@ -165,11 +168,11 @@ export default function StopCard({
                       <button
                         type="button"
                         onClick={() => onEditDelivery(delivery)}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-soft transition hover:bg-surface hover:text-ink"
+                        className="flex h-12 w-12 items-center justify-center rounded-xl text-ink-soft transition hover:bg-surface hover:text-ink"
                         aria-label={`Editar entrega ${delivery.invoiceNumber || delivery.clientName}`}
                         title="Editar entrega"
                       >
-                        <Pencil size={15} />
+                        <Pencil size={17} />
                       </button>
                     )}
                   </div>
@@ -212,7 +215,11 @@ export default function StopCard({
 
         {stop.totalNotes > 1 && !readOnly && (
           <p className="text-xs leading-relaxed text-ink-soft">
-            As ações abaixo valem para as {stop.totalNotes} notas desta parada.
+            {actionableCount === stop.totalNotes
+              ? `As ações de situação valem para as ${stop.totalNotes} notas desta parada.`
+              : actionableCount > 0
+                ? `As ações de situação valem apenas para as ${actionableCount} notas ainda abertas desta parada.`
+                : 'Nenhuma nota desta parada está aberta para novas ações.'}
           </p>
         )}
 

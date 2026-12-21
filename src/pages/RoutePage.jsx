@@ -21,35 +21,31 @@ import Button from '../components/ui/Button'
 import Card from '../components/ui/Card'
 import ConfirmDialog from '../components/ui/ConfirmDialog'
 import EmptyState from '../components/ui/EmptyState'
-import Field from '../components/ui/Field'
-import { Textarea } from '../components/ui/FormControls'
-import Modal from '../components/ui/Modal'
 import PageHeader from '../components/ui/PageHeader'
 import PageLoader from '../components/ui/PageLoader'
 import ProgressBar from '../components/ui/ProgressBar'
 import { useToast } from '../components/ui/ToastProvider'
 import DeliveryFocusCard from '../components/deliveries/DeliveryFocusCard'
 import DeliveryForm from '../components/deliveries/DeliveryForm'
+import NextDeliveryPanel from '../components/deliveries/NextDeliveryPanel'
+import OccurrenceDialog from '../components/deliveries/OccurrenceDialog'
 import StopCard from '../components/deliveries/StopCard'
-import { RETURN_STATUSES, STATUS_LABELS } from '../constants/deliveryActions'
-import { OCCURRENCE_REASONS } from '../constants/deliveryStatus'
-import { getActiveLoad, finalizeLoad, getLoad } from '../repositories/loadsRepository'
+import useDeliveryActions from '../hooks/useDeliveryActions'
+import useNextDelivery from '../hooks/useNextDelivery'
+import { listClients } from '../repositories/clientsRepository'
 import {
-  applyStatusAction,
   deleteDelivery,
   listDeliveriesByLoad,
-  registerOccurrence,
   reorderDeliveries,
   undoLastEvent,
   updateDelivery
 } from '../repositories/deliveriesRepository'
 import { getLatestEvent } from '../repositories/eventsRepository'
+import { getActiveLoad, finalizeLoad, getLoad } from '../repositories/loadsRepository'
 import { openGoogleMaps } from '../services/navigation/googleMaps'
 import {
   buildStops,
   computeLoadStats,
-  findNextDelivery,
-  findNextStop,
   sortDeliveriesForRoute
 } from '../services/routing/routeEngine'
 import { formatDateBR, formatDateTimeBR } from '../utils/dates'
@@ -59,7 +55,7 @@ function SummaryTile({ icon: Icon, label, value }) {
     <div className="rounded-xl border border-line bg-surface-muted/50 p-3">
       <div className="flex items-center gap-2 text-ink-soft">
         <Icon size={15} aria-hidden="true" />
-        <span className="text-[11px] font-semibold uppercase tracking-wide">{label}</span>
+        <span className="text-xs font-semibold">{label}</span>
       </div>
       <p className="mt-1.5 text-xl font-extrabold tracking-tight text-ink">{value}</p>
     </div>
@@ -83,16 +79,22 @@ export default function RoutePage() {
     () => (load?.id ? getLatestEvent(load.id) : undefined),
     [load?.id]
   )
+  const clientsData = useLiveQuery(() => listClients(), [])
 
   const [editingDelivery, setEditingDelivery] = useState(null)
-  const [occurrenceModal, setOccurrenceModal] = useState(null)
-  const [occurrenceText, setOccurrenceText] = useState('')
-  const [occurrenceReason, setOccurrenceReason] = useState('')
-  const [occurrenceSaving, setOccurrenceSaving] = useState(false)
   const [finalizeOpen, setFinalizeOpen] = useState(false)
   const [finalizing, setFinalizing] = useState(false)
   const [undoing, setUndoing] = useState(false)
   const [sorting, setSorting] = useState(false)
+
+  const isReadOnly = load?.status === 'completed'
+  const next = useNextDelivery(deliveriesData ?? [], {
+    clients: clientsData ?? [],
+    autoRequestLocation: Boolean(load) && !isReadOnly
+  })
+  const actions = useDeliveryActions(load?.id, {
+    onStatusApplied: () => next.clearManual()
+  })
 
   if (
     load === undefined ||
@@ -149,104 +151,14 @@ export default function RoutePage() {
   const deliveries = deliveriesData ?? []
   const stats = computeLoadStats(deliveries)
   const stops = buildStops(deliveries)
-  const nextStop = findNextStop(stops)
-  const nextDelivery = findNextDelivery(stops)
-  const nextDeliveryStop = nextDelivery
-    ? stops.find((stop) => stop.deliveries.some((delivery) => delivery.id === nextDelivery.id))
-    : null
   const readOnly = load.status === 'completed'
   const pendingForFinalize = stats.pending
-
-  async function applyStatusToDeliveries(targetDeliveries, status) {
-    const result = await applyStatusAction(
-      load.id,
-      targetDeliveries.map((delivery) => delivery.id),
-      status,
-      STATUS_LABELS[status]
-    )
-
-    toast.success(`${STATUS_LABELS[status]}: ${result.count} nota(s) atualizada(s).`)
-  }
-
-  async function handleStatusAction(stop, status) {
-    if (RETURN_STATUSES.includes(status)) {
-      openOccurrence(stop.deliveries, { stop, status })
-      return
-    }
-
-    await applyStatusToDeliveries(stop.deliveries, status)
-  }
-
-  async function handleDeliveryStatusAction(delivery, status) {
-    if (RETURN_STATUSES.includes(status)) {
-      openOccurrence([delivery], { status })
-      return
-    }
-
-    await applyStatusToDeliveries([delivery], status)
-  }
+  const nextDelivery = next.selection.delivery
+  const nextDeliveryStop = next.stop
 
   function handleOpenMaps(target) {
     const delivery = target?.deliveries ? target.deliveries[0] : target
     openGoogleMaps(delivery)
-  }
-
-  function openOccurrence(targetDeliveries, { stop = null, status = null } = {}) {
-    setOccurrenceModal({ deliveries: targetDeliveries, stop, status })
-    setOccurrenceText('')
-    setOccurrenceReason('')
-  }
-
-  function closeOccurrence() {
-    if (!occurrenceSaving) setOccurrenceModal(null)
-  }
-
-  function handleOccurrenceOpen(stop) {
-    openOccurrence(stop.deliveries, { stop })
-  }
-
-  function handleDeliveryOccurrenceOpen(delivery) {
-    openOccurrence([delivery])
-  }
-
-  async function handleOccurrenceSave() {
-    const text = occurrenceText.trim()
-    const reason = occurrenceReason.trim()
-
-    if (!text) {
-      toast.error('Descreva a ocorrência antes de salvar.')
-      return
-    }
-
-    setOccurrenceSaving(true)
-
-    try {
-      const deliveryIds = occurrenceModal.deliveries.map((delivery) => delivery.id)
-
-      if (occurrenceModal.status) {
-        const result = await applyStatusAction(
-          load.id,
-          deliveryIds,
-          occurrenceModal.status,
-          STATUS_LABELS[occurrenceModal.status],
-          { occurrence: text, occurrenceReason: reason }
-        )
-        toast.success(
-          `${STATUS_LABELS[occurrenceModal.status]} registrada: ${result.count} nota(s) atualizada(s).`
-        )
-      } else {
-        await registerOccurrence(load.id, deliveryIds, text, reason)
-        toast.success('Ocorrência registrada na carga.')
-      }
-
-      setOccurrenceModal(null)
-      setOccurrenceText('')
-      setOccurrenceReason('')
-    } catch (error) {
-      toast.error(error?.message ?? 'Não foi possível registrar a ocorrência.')
-    } finally {
-      setOccurrenceSaving(false)
-    }
   }
 
   async function handleUpdateDelivery(payload, delivery) {
@@ -270,6 +182,7 @@ export default function RoutePage() {
         return
       }
 
+      next.clearManual()
       toast.success(`Última alteração desfeita: ${result.label}.`)
     } catch (error) {
       toast.error(error?.message ?? 'Não foi possível desfazer a alteração.')
@@ -289,6 +202,7 @@ export default function RoutePage() {
         load.id,
         ordered.map((delivery) => delivery.id)
       )
+      next.clearManual()
       toast.success('Paradas ordenadas pelo início do horário de recebimento.')
     } catch (error) {
       toast.error(error?.message ?? 'Não foi possível ordenar as paradas.')
@@ -312,12 +226,21 @@ export default function RoutePage() {
         load.id,
         reordered.flatMap((item) => item.deliveries.map((delivery) => delivery.id))
       )
+      next.clearManual()
     } catch (error) {
       toast.error(error?.message ?? 'Não foi possível mover a parada.')
     }
   }
 
   async function handleFinalize() {
+    if (pendingForFinalize > 0) {
+      toast.error(
+        `Ainda existem ${pendingForFinalize} entrega(s) pendente(s). Resolva todas antes de finalizar a carga.`
+      )
+      setFinalizeOpen(false)
+      return
+    }
+
     setFinalizing(true)
 
     try {
@@ -332,17 +255,16 @@ export default function RoutePage() {
     }
   }
 
-  const occurrenceIsReturn = Boolean(occurrenceModal?.status)
-  const occurrenceTitle = occurrenceIsReturn
-    ? `Registrar ${STATUS_LABELS[occurrenceModal.status].toLowerCase()}`
-    : 'Registrar ocorrência'
-  const occurrenceDescription = occurrenceModal?.stop
-    ? `Parada #${occurrenceModal.stop.sequence} · ${occurrenceModal.stop.clientName}`
-    : occurrenceModal?.deliveries?.length === 1
-      ? `${occurrenceModal.deliveries[0].invoiceNumber ? `NF ${occurrenceModal.deliveries[0].invoiceNumber} · ` : ''}${occurrenceModal.deliveries[0].clientName}`
-      : occurrenceModal
-        ? `${occurrenceModal.deliveries.length} notas`
-        : undefined
+  function handleFinalizeOpen() {
+    if (pendingForFinalize > 0) {
+      toast.error(
+        `Ainda existem ${pendingForFinalize} entrega(s) pendente(s). Resolva todas antes de finalizar a carga.`
+      )
+      return
+    }
+
+    setFinalizeOpen(true)
+  }
 
   return (
     <>
@@ -369,7 +291,13 @@ export default function RoutePage() {
               <Button
                 variant="secondary"
                 icon={CheckCircle2}
-                onClick={() => setFinalizeOpen(true)}
+                onClick={handleFinalizeOpen}
+                disabled={pendingForFinalize > 0 || finalizing}
+                title={
+                  pendingForFinalize > 0
+                    ? 'Resolva as entregas pendentes antes de finalizar'
+                    : 'Finalizar carga'
+                }
               >
                 Finalizar carga
               </Button>
@@ -381,7 +309,11 @@ export default function RoutePage() {
       <div className="space-y-4">
         {load.isDemo && (
           <div className="flex items-start gap-3 rounded-2xl border border-brand-orange/30 bg-brand-orange/10 p-4">
-            <Info size={19} className="mt-0.5 shrink-0 text-amber-700 dark:text-brand-orange" />
+            <Info
+              size={19}
+              className="mt-0.5 shrink-0 text-amber-700 dark:text-brand-orange"
+              aria-hidden="true"
+            />
             <div>
               <p className="text-sm font-bold text-amber-900 dark:text-brand-orange">
                 Modo demonstração
@@ -396,7 +328,11 @@ export default function RoutePage() {
 
         {readOnly && (
           <div className="flex items-start gap-3 rounded-2xl border border-brand-green/30 bg-brand-green/10 p-4">
-            <CheckCircle2 size={19} className="mt-0.5 shrink-0 text-emerald-700 dark:text-brand-green" />
+            <CheckCircle2
+              size={19}
+              className="mt-0.5 shrink-0 text-emerald-700 dark:text-brand-green"
+              aria-hidden="true"
+            />
             <div>
               <p className="text-sm font-bold text-emerald-900 dark:text-brand-green">
                 Carga finalizada
@@ -409,12 +345,33 @@ export default function RoutePage() {
           </div>
         )}
 
+        {!readOnly && deliveries.length > 0 && pendingForFinalize > 0 && (
+          <div
+            role="status"
+            className="flex items-start gap-3 rounded-2xl border border-brand-orange/30 bg-brand-orange/10 p-4"
+          >
+            <AlertTriangle
+              size={19}
+              className="mt-0.5 shrink-0 text-amber-700 dark:text-brand-orange"
+              aria-hidden="true"
+            />
+            <div>
+              <p className="text-sm font-bold text-amber-900 dark:text-brand-orange">
+                Finalização bloqueada por pendências
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-amber-800 dark:text-amber-200/80">
+                Ainda existem {pendingForFinalize} entrega(s) pendente(s). A carga só pode ser
+                finalizada quando todas as entregas estiverem confirmadas ou registradas como
+                devolução.
+              </p>
+            </div>
+          </div>
+        )}
+
         <Card className="p-4 sm:p-5">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
-              <p className="text-xs font-bold uppercase tracking-[0.14em] text-ink-soft">
-                Resumo da carga
-              </p>
+              <p className="text-xs font-bold text-ink-soft">Resumo da carga</p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 <Badge tone={readOnly ? 'success' : 'info'}>
                   {readOnly ? 'Finalizada' : 'Em andamento'}
@@ -457,6 +414,45 @@ export default function RoutePage() {
           </div>
         </Card>
 
+        {!readOnly && deliveries.length > 0 && (
+          <div>
+            {nextDelivery ? (
+              <>
+                <NextDeliveryPanel
+                  selection={next.selection}
+                  location={next.location}
+                  onSelectDelivery={next.selectDelivery}
+                  manualDeliveryId={next.manualDeliveryId}
+                />
+                <DeliveryFocusCard
+                  delivery={nextDelivery}
+                  stop={nextDeliveryStop}
+                  selection={next.selection}
+                  onOpenMaps={handleOpenMaps}
+                  onStatusAction={actions.handleDeliveryStatus}
+                  onOccurrence={actions.handleDeliveryOccurrence}
+                  onEdit={setEditingDelivery}
+                />
+              </>
+            ) : (
+              <Card className="p-5">
+                <div className="flex items-start gap-3 rounded-xl bg-brand-green/10 p-3.5">
+                  <CheckCircle2
+                    size={19}
+                    className="mt-0.5 shrink-0 text-emerald-600 dark:text-brand-green"
+                  />
+                  <div>
+                    <p className="text-sm font-bold text-ink">Todas as entregas foram processadas</p>
+                    <p className="mt-1 text-xs leading-relaxed text-ink-soft">
+                      As entregas realizadas permanecem no histórico e na lista de paradas abaixo.
+                    </p>
+                  </div>
+                </div>
+              </Card>
+            )}
+          </div>
+        )}
+
         <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-2.5 text-sm text-ink-soft">
             <Clock size={17} className="mt-0.5 shrink-0" aria-hidden="true" />
@@ -476,13 +472,17 @@ export default function RoutePage() {
               disabled={!latestEvent || undoing}
               className="shrink-0"
             >
-              Desfazer última alteração
+              Desfazer última ação
             </Button>
           )}
         </Card>
 
         <div className="flex items-start gap-3 rounded-2xl border border-brand-orange/25 bg-brand-orange/10 p-4">
-          <Truck size={19} className="mt-0.5 shrink-0 text-amber-700 dark:text-brand-orange" />
+          <Truck
+            size={19}
+            className="mt-0.5 shrink-0 text-amber-700 dark:text-brand-orange"
+            aria-hidden="true"
+          />
           <div>
             <p className="text-sm font-bold text-amber-900 dark:text-brand-orange">
               Navegação pelo Google Maps
@@ -497,36 +497,6 @@ export default function RoutePage() {
         </div>
       </div>
 
-      {!readOnly && deliveries.length > 0 && (
-        <div className="mt-4">
-          {nextDelivery ? (
-            <DeliveryFocusCard
-              delivery={nextDelivery}
-              stop={nextDeliveryStop}
-              onOpenMaps={handleOpenMaps}
-              onStatusAction={handleDeliveryStatusAction}
-              onOccurrence={handleDeliveryOccurrenceOpen}
-              onEdit={setEditingDelivery}
-            />
-          ) : (
-            <Card className="p-5">
-              <div className="flex items-start gap-3 rounded-xl bg-brand-green/10 p-3.5">
-                <CheckCircle2
-                  size={19}
-                  className="mt-0.5 shrink-0 text-emerald-600 dark:text-brand-green"
-                />
-                <div>
-                  <p className="text-sm font-bold text-ink">Todas as entregas foram processadas</p>
-                  <p className="mt-1 text-xs leading-relaxed text-ink-soft">
-                    As entregas realizadas permanecem no histórico e na lista de paradas abaixo.
-                  </p>
-                </div>
-              </div>
-            </Card>
-          )}
-        </div>
-      )}
-
       <div className="mb-3 mt-6 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h2 className="text-lg font-extrabold tracking-tight text-ink">Paradas</h2>
@@ -534,9 +504,9 @@ export default function RoutePage() {
             {stops.length} parada(s) · {deliveries.length} nota(s) fiscal(is)
           </p>
         </div>
-        {nextStop && (
+        {nextDeliveryStop && (
           <p className="text-xs font-medium text-ink-soft">
-            Próxima parada: #{nextStop.sequence} · {nextStop.clientName}
+            Próxima parada: #{nextDeliveryStop.sequence} · {nextDeliveryStop.clientName}
           </p>
         )}
       </div>
@@ -565,12 +535,12 @@ export default function RoutePage() {
               key={stop.id}
               stop={stop}
               readOnly={readOnly}
-              isNext={nextStop?.id === stop.id}
+              isNext={nextDeliveryStop?.id === stop.id}
               canMoveUp={index > 0}
               canMoveDown={index < stops.length - 1}
               onOpenMaps={handleOpenMaps}
-              onStatusAction={handleStatusAction}
-              onOccurrence={handleOccurrenceOpen}
+              onStatusAction={actions.handleStopStatus}
+              onOccurrence={actions.handleStopOccurrence}
               onEditDelivery={setEditingDelivery}
               onMoveUp={() => handleMoveStop(stop, 'up')}
               onMoveDown={() => handleMoveStop(stop, 'down')}
@@ -582,8 +552,9 @@ export default function RoutePage() {
       <div className="mt-6 flex items-start gap-2 text-xs leading-relaxed text-ink-soft">
         <Info size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
         <p>
-          A ordenação por horário é básica e não calcula distâncias, trânsito ou otimização
-          geográfica. O motor de roteirização avançado será adicionado em uma etapa futura.
+          A seleção automática estima distâncias apenas em linha reta (Haversine) e prioriza
+          janelas de recebimento, prioridade e distância. Ela não calcula trânsito nem rotas por
+          via; a ordenação manual continua disponível.
         </p>
       </div>
 
@@ -595,101 +566,27 @@ export default function RoutePage() {
         delivery={editingDelivery}
       />
 
-      <Modal
-        open={Boolean(occurrenceModal)}
-        onClose={closeOccurrence}
-        title={occurrenceTitle}
-        description={occurrenceDescription}
-        size="sm"
-        footer={
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <Button variant="outline" onClick={closeOccurrence} disabled={occurrenceSaving}>
-              Cancelar
-            </Button>
-            <Button
-              variant="primary"
-              onClick={handleOccurrenceSave}
-              loading={occurrenceSaving}
-              icon={AlertTriangle}
-            >
-              {occurrenceIsReturn ? 'Salvar devolução' : 'Salvar ocorrência'}
-            </Button>
-          </div>
-        }
-      >
-        {occurrenceIsReturn && (
-          <p className="mb-4 rounded-xl border border-brand-orange/25 bg-brand-orange/10 px-3 py-2 text-xs leading-relaxed text-amber-800 dark:text-brand-orange">
-            A nota será marcada como {STATUS_LABELS[occurrenceModal.status].toLowerCase()} e o
-            motivo ficará registrado na carga.
-          </p>
-        )}
-
-        <Field
-          label="Motivo"
-          hint="Escolha um motivo comum ou descreva no campo abaixo."
-        >
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Motivos comuns">
-            {OCCURRENCE_REASONS.map((reason) => {
-              const selected = occurrenceReason === reason
-
-              return (
-                <button
-                  key={reason}
-                  type="button"
-                  aria-pressed={selected}
-                  onClick={() =>
-                    setOccurrenceReason((current) => (current === reason ? '' : reason))
-                  }
-                  className={`min-h-10 rounded-xl border px-3 text-xs font-semibold transition ${
-                    selected
-                      ? 'border-brand-green bg-brand-green/15 text-ink'
-                      : 'border-line bg-surface text-ink-soft hover:border-ink-soft/30 hover:text-ink'
-                  }`}
-                >
-                  {reason}
-                </button>
-              )
-            })}
-          </div>
-        </Field>
-
-        <Field
-          label="Descrição"
-          htmlFor="occurrence-description"
-          required
-          hint="Ex.: caixa amassada, item faltando, pedido trocado pelo vendedor."
-          className="mt-4"
-        >
-          <Textarea
-            id="occurrence-description"
-            value={occurrenceText}
-            onChange={(event) => setOccurrenceText(event.target.value)}
-            rows={4}
-            maxLength={1000}
-            placeholder="Descreva o que aconteceu na entrega"
-            autoFocus
-          />
-        </Field>
-        <p className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-ink-soft">
-          <Info size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-          A ocorrência fica vinculada à carga e pode ser desfeita pela última alteração.
-        </p>
-      </Modal>
+      <OccurrenceDialog
+        modal={actions.occurrenceModal}
+        text={actions.occurrenceText}
+        reason={actions.occurrenceReason}
+        saving={actions.occurrenceSaving}
+        onTextChange={actions.setOccurrenceText}
+        onReasonChange={actions.setOccurrenceReason}
+        onClose={actions.closeOccurrence}
+        onSave={actions.handleStatusSave}
+      />
 
       <ConfirmDialog
-        open={finalizeOpen}
+        open={finalizeOpen && pendingForFinalize === 0}
         onClose={() => {
           if (!finalizing) setFinalizeOpen(false)
         }}
         onConfirm={handleFinalize}
         title="Finalizar esta carga?"
-        description={
-          pendingForFinalize > 0
-            ? `Ainda existem ${pendingForFinalize} entrega(s) pendente(s). Elas permanecerão registradas no histórico para consulta.`
-            : 'Todas as entregas foram processadas. A carga será movida para o histórico.'
-        }
+        description="Todas as entregas foram processadas. A carga será movida para o histórico."
         confirmLabel="Finalizar carga"
-        tone={pendingForFinalize > 0 ? 'danger' : 'primary'}
+        tone="primary"
         loading={finalizing}
       >
         <p className="text-sm leading-relaxed text-ink-soft">

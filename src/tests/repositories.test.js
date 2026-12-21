@@ -125,6 +125,10 @@ describe('loadsRepository e entregas', () => {
     const updated = await updateLoad(load.id, { driverName: 'Maria Souza' })
     expect(updated.driverName).toBe('Maria Souza')
 
+    await expect(finalizeLoad(load.id)).rejects.toThrow(/pendente/i)
+    expect((await getLoad(load.id)).status).toBe('active')
+
+    await applyStatusAction(load.id, ['del-1', 'del-2'], 'delivered', 'Entrega confirmada')
     await finalizeLoad(load.id)
     expect(await listActiveLoads()).toHaveLength(0)
     expect(await getActiveLoad()).toBeNull()
