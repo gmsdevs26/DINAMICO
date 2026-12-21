@@ -1,6 +1,6 @@
 # Roadmap — DINAMICO
 
-Status: **MVP local-first 0.1.0 entregue; publicação no GitHub Pages em andamento**.
+Status: **MVP local-first 0.1.0 entregue e publicado no GitHub Pages em https://gmsdevs26.github.io/DINAMICO/**.
 
 ## v0.1.0 — MVP local-first (concluído)
 
@@ -26,13 +26,14 @@ Status: **MVP local-first 0.1.0 entregue; publicação no GitHub Pages em andame
 - [x] Dados de demonstração isolados e removíveis
 - [x] Testes unitários, de integração com IndexedDB e smoke tests de interface
 
-## Publicação — GitHub Pages (em andamento)
+## Publicação — GitHub Pages (concluído)
 
 - [x] Configurar `VITE_BASE_PATH`, manifest/service worker e `BrowserRouter` para subcaminho
 - [x] Workflow `.github/workflows/deploy.yml` com testes, build, `404.html` e deploy do Pages
-- [ ] Criar/vincular repositório remoto no GitHub
-- [ ] Ativar **Settings > Pages > Source: GitHub Actions**
-- [ ] Executar o primeiro deploy e validar a URL publicada e a instalação do PWA
+- [x] Criar/vincular repositório remoto no GitHub (`gmsdevs26/DINAMICO`)
+- [x] Ativar **Settings > Pages > Source: GitHub Actions**
+- [x] Executar o primeiro deploy e validar a URL publicada (`https://gmsdevs26.github.io/DINAMICO/`)
+- [ ] Validar instalação e modo offline do PWA em celular real
 
 ## v0.2.0 — Importação de notas e OCR
 
